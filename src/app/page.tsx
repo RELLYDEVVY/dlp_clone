@@ -77,22 +77,36 @@ export default function Home() {
 
     setIsUploading(true);
     setUploadStatus("idle");
+    setErrorMsg("");
 
     try {
+      // Upload the file
       const fileName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
 
       const { error } = await supabase.storage
-        .from('dlp-files')
+        .from("dlp-files")
         .upload(`uploads/${fileName}`, file, {
-          cacheControl: '3600',
-          upsert: false
+          cacheControl: "3600",
+          upsert: false,
         });
 
-      if (error) throw error;
+      if (error) {
+        if (error.message?.includes("Failed to fetch") || error.message?.includes("fetch")) {
+          throw new Error(
+            "Cannot reach Supabase. Your project may be paused. Go to supabase.com/dashboard and restore it."
+          );
+        }
+        if (error.message?.includes("not found") || error.message?.includes("Bucket not found")) {
+          throw new Error(
+            'Storage bucket "dlp-files" does not exist. Create it in Supabase Dashboard → Storage → New Bucket → name it "dlp-files".'
+          );
+        }
+        throw error;
+      }
 
       setUploadStatus("success");
     } catch (err: any) {
-      console.error(err);
+      console.error("Upload error:", err);
       setErrorMsg(err.message || "Failed to upload to Supabase.");
       setUploadStatus("error");
     } finally {
